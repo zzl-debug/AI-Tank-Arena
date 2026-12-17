@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f5fa">
+  <title>AI 坦克动荡 · 迷宫竞技场</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/arena.css">
+  <script defer src="lib/acorn.js"></script>
+  <script defer src="lib/policy.js"></script>
+  <script defer src="src/strategies.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="src/view.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 8q4 4 0 8 M19 5q7 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6m-6 12v-6h6M9 21v-6H3"/></symbol>
+  <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 4v4l3 1m3-7 2-2"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><path d="M2 5l6-2 8 2 6-2v16l-6 2-8-2-6 2ZM8 3v16m8-14v16"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 8-6-1-6-8Z M6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 4v5m-4 0h8"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="5" stroke-linecap="square" d="M7 6v12M17 6v12"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<header><div class="wrap mast">
+  <div class="brand"><canvas width="96" height="96" id="logo" aria-hidden="true"></canvas><h1>AI 坦克动荡</h1><span>竞技场</span></div>
+  <nav><button id="help"><svg><use href="#book"/></svg>玩法说明</button><i></i><button class="icon" id="audio" title="开启音效" aria-label="开启音效"><svg><use href="#mute"/></svg></button><button class="icon" id="screen" title="全屏" aria-label="全屏"><svg><use href="#full"/></svg></button></nav>
+</div></header>
+<main class="wrap">
+  <section class="field panel" aria-label="对战区">
+    <div class="hud">
+      <div><strong id="round">第 01 局</strong>
+        <span id="state">准备就绪</span>
+      </div>
+      <div class="metrics"><span><svg><use href="#map"/></svg><span id="mapName"></span></span><i></i><b><svg><use href="#time"/></svg><span id="timer">00:00.0</span></b></div>
+    </div>
+    <div id="mapControls" class="map-panel">
+      <canvas id="mapPreview" width="220" height="140" aria-label="所选地图预览"></canvas>
+      <div class="map-details">
+        <div class="map-picker"><label for="mapSelect">对战地图</label><select id="mapSelect" aria-describedby="mapHint"><option value="random">随机迷宫 · 2–77 人</option></select><button id="applyMap">应用地图</button></div>
+        <p id="mapHint"></p>
+        <div class="map-meta"><span id="mapFacts"></span><button id="mapRoster" hidden>调整为 4 人名单</button></div>
+      </div>
+    </div>
+    <div class="stage">
+      <canvas id="board" aria-label="11 × 7 迷宫，按住坦克拖动可接管驾驶" title="按住任意坦克拖动，松开交还 AI"></canvas>
+      <div id="result" hidden><div><svg><use href="#cup"/></svg><strong id="outcome"></strong><span id="summary"></span><button class="primary" id="again">下一局</button></div></div>
+    </div>
+    <div class="controls">
+      <div><button class="primary" id="toggle" title="空格键"><svg><use href="#play"/></svg><span>开始对战</span></button><button id="change" title="放弃本局并生成新地图"><svg><use href="#next"/></svg><span>换地图</span></button></div>
+      <div class="options"><div id="speeds" role="group" aria-label="播放速度"><button data-rate="0.5">0.5×</button><button data-rate="1" aria-pressed="true">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button></div><button id="cameraMode" aria-pressed="true"><svg><use href="#camera"/></svg><span>自动运镜</span></button></div>
+    </div>
+  </section>
+  <aside>
+    <section class="panel ranking">
+      <div class="title"><h2><svg><use href="#cup"/></svg>战绩榜</h2><button id="setup">＋ 添加选手</button></div>
+      <div class="columns"><span id="alive"></span><span>总淘汰</span><span>胜场</span></div>
+      <div id="roster"></div>
+    </section>
+    <section class="panel feed">
+      <div class="title"><h2><svg><use href="#pulse"/></svg>对局动态</h2><label>自动连战<input id="loop" type="checkbox"><span></span></label></div>
+      <div id="log" aria-live="polite"></div>
+    </section>
+  </aside>
+</main>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="title"><h2 id="settingsTitle">编辑对战名单</h2><button class="icon" id="cancelSetup" aria-label="取消设置"><svg><use href="#close"/></svg></button></div>
+  <p>手动填写选手名称并选择算法。每名选手通过 update(state, memory) 自主驾驶与瞄准，每秒决策 20 次，每次最多 30000 操作、跨帧记忆 64 KiB。</p>
+  <label class="strategy-import"><span aria-hidden="true">导入 AI 策略</span><input type="file" id="strategyFiles" accept=".js" multiple aria-label="导入 AI 策略" aria-describedby="importHint"></label>
+  <p id="importHint">可多选 .js 文件，每份不超过 64 KiB，追加到名单，不覆盖已有选手。导入策略及其战绩仅在当前页面保留；旧 score/fire 文件需作者迁移。</p>
+  <div class="lineup"><b>选手名称</b><b>算法</b></div>
+  <div id="entries"></div>
+  <div class="bottom"><button id="addPlayer">＋ 添加选手</button><span id="size"></span></div>
+  <p role="alert" id="error"></p>
+  <div class="bottom"><button id="defaults">恢复默认名单</button><button class="primary" id="apply">应用并重新开局</button></div>
+</dialog>
+<dialog id="rules" aria-labelledby="ruleTitle">
+  <div class="title"><h2 id="ruleTitle">玩法说明</h2><button class="icon" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <p id="driveHint">自由对战可手动添加选手，也可在名单编辑中“导入 AI 策略”，将新版 JS 策略追加为选手。按住角色拖动可接管驾驶，松开交还 AI。</p>
+  <p>可选择随机迷宫、三张 4 人标准图或支持 2–6 人的无障碍竞技场。无障碍图没有内墙，六个出生点沿中心圆周等角分布，外边界仍会反弹子弹。固定地图每局结束后轮换出生点，四人图四局一轮，无障碍图六局一轮。各地图的累计胜场和淘汰数分开保存。</p>
+  <p>2 至 77 名 AI 在 11 × 7 迷宫里自主对战。车身和炮塔都可独立 360° 转向，移动不再锁格。子弹遇墙反弹，6 秒后消失。每次开火后冷却 0.8 秒。碰到任意子弹都会出局，包括自己发射的反弹子弹。被自己的子弹淘汰不增加淘汰数。</p>
+  <p>最后存活的选手获胜。60 秒到时，存活者中本局淘汰数最高者获胜；并列或同时全部出局则平局。换地图不计未完成的比赛。</p>
+  <h3>本场选手与策略</h3><div id="profiles"></div>
+  <p>选手每秒决策 20 次，独立控制前进/倒车、车身转向、炮塔角度及开火。地图、坦克、子弹和淘汰事件均可只读访问，跨帧记忆每局重置；连续 3 次错误或超预算会停用该策略，本局坦克仍可被击中。</p>
+  <p>无需联网或 API。战绩榜显示累计胜场和总淘汰，小字显示本局淘汰；对局结束后计入累计，中途重开不计，自伤不计。空格键开始或暂停，Esc 退出全屏。自动运镜在剩余两名选手时拉近画面。</p>
+  <div class="bottom"><button id="reset">清空累计战绩</button><button class="primary" id="ok">知道了</button></div>
+</dialog>
+</body>
+</html>
